@@ -1,14 +1,470 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="ko">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hello World</title>
-  <link href='/style.css' rel='stylesheet'>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>스노우볼 이펙트 | 누구나 쉽게 쓰는 복리 계산기</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --bg: #121212;
+            --card-bg: #1e1e1e;
+            --primary: #3b82f6;
+            --accent: #8b5cf6;
+            --text-main: #ffffff;
+            --text-sub: #a0a0a0;
+            --border: 1px solid #333;
+            --input-bg: #2c2c2c;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; outline: none; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            background-color: var(--bg);
+            color: var(--text-main);
+            font-family: 'Pretendard', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container { width: 100%; max-width: 600px; }
+
+        /* 헤더 */
+        header { text-align: center; margin-bottom: 30px; margin-top: 20px; }
+        h1 { font-size: 24px; font-weight: 800; color: var(--text-main); margin-bottom: 5px; }
+        .subtitle { font-size: 13px; color: var(--text-sub); }
+
+        /* [핵심] 모드 전환 스위치 */
+        .mode-toggle-container {
+            display: flex;
+            background: #252525;
+            padding: 5px;
+            border-radius: 50px;
+            margin: 0 auto 30px;
+            width: fit-content;
+            border: 1px solid #444;
+        }
+        .mode-btn {
+            padding: 10px 24px;
+            border-radius: 40px;
+            border: none;
+            background: transparent;
+            color: var(--text-sub);
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .mode-btn.active {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+        }
+
+        /* 메인 카드 */
+        .card {
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            border: var(--border);
+        }
+
+        /* [오류 해결] 입력 필드 스타일 */
+        .input-group { margin-bottom: 20px; }
+        .input-label {
+            display: block; font-size: 13px; color: var(--text-sub); margin-bottom: 8px; font-weight: 600;
+        }
+        
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        /* 입력창 디자인 (겹침 방지 적용) */
+        .input-field {
+            width: 100%;
+            background: var(--input-bg);
+            border: 1px solid #444;
+            border-radius: 12px;
+            padding: 16px;
+            /* [중요] 오른쪽 여백을 크게 줘서 글자와 겹치지 않게 함 */
+            padding-right: 60px; 
+            font-size: 18px;
+            color: white;
+            font-weight: 700;
+            text-align: right; /* 금융 앱처럼 오른쪽 정렬 */
+            transition: 0.2s;
+        }
+        .input-field:focus {
+            border-color: var(--primary);
+            background: #333;
+        }
+
+        /* 단위 텍스트 (고정 위치) */
+        .unit-text {
+            position: absolute;
+            right: 20px;
+            color: #888;
+            font-size: 14px;
+            font-weight: 500;
+            pointer-events: none; /* 클릭 통과 */
+        }
+
+        /* 상세 설정 영역 (숨김 처리) */
+        .advanced-options {
+            display: none; /* 기본 숨김 */
+            background: rgba(255,255,255,0.03);
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 10px;
+            border: 1px solid #333;
+            animation: fadeIn 0.3s ease;
+        }
+
+        /* 버튼 스타일 */
+        .btn-calc {
+            width: 100%;
+            padding: 20px;
+            background: linear-gradient(135deg, var(--primary), #2563eb);
+            color: white;
+            font-size: 18px;
+            font-weight: 800;
+            border: none;
+            border-radius: 14px;
+            cursor: pointer;
+            margin-top: 20px;
+            box-shadow: 0 5px 20px rgba(37, 99, 235, 0.3);
+            transition: transform 0.1s;
+        }
+        .btn-calc:active { transform: scale(0.98); }
+
+        /* 결과 화면 */
+        #result-area {
+            display: none;
+            margin-top: 40px;
+            border-top: 1px dashed #444;
+            padding-top: 30px;
+            animation: slideUp 0.5s ease;
+        }
+        .result-highlight {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .final-money {
+            font-size: 36px;
+            font-weight: 800;
+            color: var(--primary);
+            margin: 10px 0;
+            text-shadow: 0 0 20px rgba(59, 130, 246, 0.2);
+        }
+        .profit-info {
+            font-size: 14px;
+            color: var(--success); /* Green */
+            background: rgba(16, 185, 129, 0.1);
+            padding: 5px 12px;
+            border-radius: 20px;
+            display: inline-block;
+        }
+
+        /* 차트 컨테이너 */
+        .chart-box {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* 광고 슬롯 */
+        .ad-slot {
+            background: #111;
+            border: 1px dashed #333;
+            color: #555;
+            height: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            margin: 20px 0;
+            font-size: 12px;
+        }
+    </style>
 </head>
 <body>
-  <h1>Hello, world!</h1>
-  <button onclick="console.log('hello');">Press me</button>
-  <script defer type="text/javascript" src="/main.js"></script>
+
+<div class="container">
+    <header>
+        <h1>Snowball Effect</h1>
+        <p class="subtitle">복리의 마법, 당신의 자산은 언제 폭발할까요?</p>
+    </header>
+
+    <div class="mode-toggle-container">
+        <button class="mode-btn active" onclick="setMode('basic')" id="btn-basic">🐣 간편 모드</button>
+        <button class="mode-btn" onclick="setMode('advanced')" id="btn-advanced">🦁 상세 모드</button>
+    </div>
+
+    <div class="card">
+        <div class="input-group">
+            <label class="input-label">초기 투자금 (시작할 때 가진 돈)</label>
+            <div class="input-wrapper">
+                <input type="number" id="initial" class="input-field" value="1000" placeholder="0">
+                <span class="unit-text">만원</span>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label class="input-label">월 적립금 (매달 더할 돈)</label>
+            <div class="input-wrapper">
+                <input type="number" id="monthly" class="input-field" value="100" placeholder="0">
+                <span class="unit-text">만원</span>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label class="input-label">투자 기간 (몇 년 동안?)</label>
+            <div class="input-wrapper">
+                <input type="number" id="years" class="input-field" value="10" placeholder="10">
+                <span class="unit-text">년</span>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label class="input-label">연 예상 수익률</label>
+            <div class="input-wrapper">
+                <input type="number" id="rate" class="input-field" value="8" placeholder="8">
+                <span class="unit-text">%</span>
+            </div>
+        </div>
+
+        <div id="advanced-fields" class="advanced-options">
+            <div style="margin-bottom: 15px; color: var(--accent); font-weight:bold; font-size:14px;">
+                <i class="fa-solid fa-sliders"></i> 전문가 세부 설정
+            </div>
+
+            <div class="input-group">
+                <label class="input-label">물가상승률 (실질 가치 계산용)</label>
+                <div class="input-wrapper">
+                    <input type="number" id="inflation" class="input-field" value="0" placeholder="0">
+                    <span class="unit-text">%</span>
+                </div>
+                <p style="font-size:11px; color:#666; margin-top:5px;">* 보통 연 2~3% 적용</p>
+            </div>
+
+            <div class="input-group">
+                <label class="input-label">이자소득세 (수익에서 뗄 세금)</label>
+                <div class="input-wrapper">
+                    <input type="number" id="tax" class="input-field" value="0" placeholder="15.4">
+                    <span class="unit-text">%</span>
+                </div>
+                <p style="font-size:11px; color:#666; margin-top:5px;">* 일반과세: 15.4% / 비과세: 0%</p>
+            </div>
+        </div>
+
+        <button class="btn-calc" onclick="calculate()">
+            <i class="fa-solid fa-calculator"></i> 결과 확인하기
+        </button>
+
+        <div id="result-area">
+            <div class="ad-slot">Google AdSense Area</div>
+
+            <div class="result-highlight">
+                <p style="color:#aaa; font-size:14px;">예상되는 최종 자산</p>
+                <div class="final-money" id="res-total">0원</div>
+                <div class="profit-info">
+                    순수익: <span id="res-profit">+0원</span>
+                </div>
+            </div>
+
+            <div class="chart-box">
+                <canvas id="myChart"></canvas>
+            </div>
+
+            <div style="margin-top:30px; background:#252525; padding:15px; border-radius:10px;">
+                <p style="font-size:13px; color:#bbb; line-height:1.6;">
+                    <i class="fa-solid fa-circle-info"></i> <strong>팁:</strong> 
+                    <span id="tip-text">복리 효과는 10년 차 이후부터 폭발적으로 늘어납니다. 지금 시작하세요!</span>
+                </p>
+            </div>
+
+            <div class="ad-slot">Google AdSense Area</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 현재 모드 상태 (basic / advanced)
+    let currentMode = 'basic';
+    let myChart = null;
+
+    // 모드 변경 함수
+    function setMode(mode) {
+        currentMode = mode;
+        
+        // 버튼 스타일 변경
+        document.getElementById('btn-basic').className = mode === 'basic' ? 'mode-btn active' : 'mode-btn';
+        document.getElementById('btn-advanced').className = mode === 'advanced' ? 'mode-btn active' : 'mode-btn';
+
+        // 필드 보이기/숨기기
+        const advancedSection = document.getElementById('advanced-fields');
+        if (mode === 'advanced') {
+            advancedSection.style.display = 'block';
+            // 상세 모드로 가면 기본값 제안 (물가 2.5%, 세금 15.4%)
+            if(document.getElementById('inflation').value == 0) document.getElementById('inflation').value = 2.5;
+            if(document.getElementById('tax').value == 0) document.getElementById('tax').value = 15.4;
+        } else {
+            advancedSection.style.display = 'none';
+            // 간편 모드에서는 복잡한 수치 0으로 초기화 (계산 단순화)
+            document.getElementById('inflation').value = 0;
+            document.getElementById('tax').value = 0;
+        }
+    }
+
+    // 숫자 포맷 (콤마 + 단위)
+    function formatMoney(num) {
+        return new Intl.NumberFormat('ko-KR').format(Math.round(num));
+    }
+
+    // 계산 로직
+    function calculate() {
+        // 입력값 가져오기
+        const initial = Number(document.getElementById('initial').value) * 10000;
+        const monthly = Number(document.getElementById('monthly').value) * 10000;
+        const rate = Number(document.getElementById('rate').value) / 100;
+        const years = Number(document.getElementById('years').value);
+        
+        // 고급 설정값 (간편모드면 0임)
+        const inflation = Number(document.getElementById('inflation').value) / 100;
+        const taxRate = Number(document.getElementById('tax').value) / 100;
+
+        if (years <= 0 || years > 100) return alert("기간을 올바르게 입력해주세요 (1~100년)");
+
+        const months = years * 12;
+        const monthlyRate = rate / 12;
+        const monthlyInflation = inflation / 12;
+
+        let total = initial;
+        let invested = initial;
+        let labels = [];
+        let dataTotal = [];
+        let dataInvested = [];
+
+        for (let i = 1; i <= months; i++) {
+            // 복리 계산 (이자 발생)
+            let interest = total * monthlyRate;
+            
+            // 세금 차감 (이자에 대해서만)
+            if (taxRate > 0) {
+                interest = interest * (1 - taxRate);
+            }
+
+            // 물가상승률 반영 (가치 하락) - 고급모드일 때만 유의미
+            if (inflation > 0) {
+                total = total * (1 - monthlyInflation); 
+            }
+
+            total = total + interest + monthly;
+            invested += monthly;
+
+            // 차트용 데이터 (1년 단위로 저장)
+            if (i % 12 === 0) {
+                labels.push((i / 12) + '년');
+                dataTotal.push(total);
+                dataInvested.push(invested);
+            }
+        }
+
+        // 결과 표시
+        document.getElementById('res-total').innerText = formatMoney(total) + '원';
+        const profit = total - invested;
+        document.getElementById('res-profit').innerText = '+' + formatMoney(profit) + '원 (' + ((profit/invested)*100).toFixed(1) + '%)';
+
+        // 팁 텍스트 변경
+        const tipElement = document.getElementById('tip-text');
+        if (currentMode === 'advanced') {
+            tipElement.innerHTML = `물가상승률 ${document.getElementById('inflation').value}%와 세금 ${document.getElementById('tax').value}%를 반영한 <strong>실질 구매력</strong> 기준 결과입니다.`;
+        } else {
+            tipElement.innerText = "복리 효과는 시간이 지날수록 눈덩이처럼 커집니다. 꾸준함이 정답입니다!";
+        }
+
+        // 결과창 보이기
+        const resultArea = document.getElementById('result-area');
+        resultArea.style.display = 'block';
+        resultArea.scrollIntoView({ behavior: 'smooth' });
+
+        // 차트 그리기
+        drawChart(labels, dataTotal, dataInvested);
+    }
+
+    function drawChart(labels, dataTotal, dataInvested) {
+        const ctx = document.getElementById('myChart').getContext('2d');
+        
+        if (myChart) myChart.destroy();
+
+        // 그라데이션 효과
+        let gradient = ctx.createLinearGradient(0, 0, 0, 300);
+        gradient.addColorStop(0, 'rgba(59, 130, 246, 0.5)'); // Blue
+        gradient.addColorStop(1, 'rgba(59, 130, 246, 0.0)');
+
+        myChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: '총 자산',
+                        data: dataTotal,
+                        borderColor: '#3b82f6',
+                        backgroundColor: gradient,
+                        borderWidth: 3,
+                        pointBackgroundColor: '#3b82f6',
+                        fill: true,
+                        tension: 0.4
+                    },
+                    {
+                        label: '투자 원금',
+                        data: dataInvested,
+                        borderColor: '#666',
+                        borderWidth: 2,
+                        borderDash: [5, 5],
+                        fill: false,
+                        pointRadius: 0,
+                        tension: 0.4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { labels: { color: '#aaa' } },
+                    tooltip: {
+                        mode: 'index',
+                        intersect: false,
+                        callbacks: {
+                            label: function(context) {
+                                return context.dataset.label + ': ' + formatMoney(context.raw) + '원';
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: { grid: { display: false }, ticks: { color: '#888' } },
+                    y: { grid: { color: '#333' }, ticks: { color: '#888', callback: function(value) { return value / 10000 + '만'; } } }
+                }
+            }
+        });
+    }
+</script>
+
 </body>
 </html>
